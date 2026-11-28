@@ -6,6 +6,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,13 +27,19 @@ class AdminFlowTest {
     @Autowired ObjectMapper json;
 
     String call(MockHttpServletRequestBuilder req, String token, Object body, int expected) throws Exception {
-        if (token != null) req.header("Authorization", "Bearer " + token);
+        if (token != null) req.cookie(new Cookie("token", token));
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
         return mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
     }
 
     String login(String email, String pw) throws Exception {
-        return JsonPath.read(call(post("/api/auth/login"), null, Map.of("email", email, "motDePasse", pw), 200), "$.token");
+        var response = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "motDePasse", pw))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse();
+        return response.getCookie("token").getValue();
     }
 
     String admin() throws Exception {

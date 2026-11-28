@@ -5,6 +5,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -27,7 +28,7 @@ class ConcurrencyTest {
 
     private String send(String url, String token, Object body) throws Exception {
         var req = post(url).contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
-        if (token != null) req.header("Authorization", "Bearer " + token);
+        if (token != null) req.cookie(new Cookie("token", token));
         var res = mvc.perform(req).andReturn().getResponse();
         return res.getStatus() + "|" + res.getContentAsString();
     }
@@ -37,8 +38,13 @@ class ConcurrencyTest {
         Map<String, Object> body = new java.util.HashMap<>(Map.of("nom", "T", "prenom", "U", "email", email, "motDePasse", "Secret123", "role", role));
         if (commerce != null) body.put("commerce", commerce);
         send("/api/auth/register", null, body);
-        String res = send("/api/auth/login", null, Map.of("email", email, "motDePasse", "Secret123"));
-        return JsonPath.read(res.substring(res.indexOf('|') + 1), "$.token");
+        return mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "motDePasse", "Secret123"))))
+                .andReturn()
+                .getResponse()
+                .getCookie("token")
+                .getValue();
     }
 
     @Test
