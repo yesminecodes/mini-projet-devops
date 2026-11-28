@@ -1,0 +1,12 @@
+# Secrets : jamais dans Git
+.env
+*.pem
+*.key
+
+# État local du déploiement (historique des versions)
+.deployed_versions
+
+# IDE
+.idea/
+.vscode/
+*.iml

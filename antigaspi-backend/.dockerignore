@@ -1,0 +1,12 @@
+target/
+data/
+uploads/
+node_modules/
+.git
+.gitignore
+.idea/
+.vscode/
+*.iml
+.env
+Dockerfile
+.dockerignore

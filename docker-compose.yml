@@ -1,0 +1,58 @@
+name: antigaspi
+
+services:
+  # ---------- Base de données ----------
+  db:
+    image: mysql:8.4.3
+    restart: unless-stopped
+    environment:
+      MYSQL_DATABASE: ${MYSQL_DATABASE:-antigaspi_app}
+      MYSQL_USER: ${MYSQL_USER:-antigaspi}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?MYSQL_PASSWORD manquant (voir .env.example)}
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD manquant (voir .env.example)}
+    volumes:
+      - db_data:/var/lib/mysql          # les données survivent à "docker compose down"
+    # Pas de "ports:" -> la base n'est joignable que par les autres services
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  # ---------- API Spring Boot ----------
+  backend:
+    image: ${REGISTRY_IMAGE:-antigaspi}/backend:${VERSION:-local}
+    build: ./antigaspi-backend
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: mysql
+      # Connexion à la base par le NOM DU SERVICE (db), pas par localhost
+      DB_URL: jdbc:mysql://db:3306/${MYSQL_DATABASE:-antigaspi_app}?serverTimezone=UTC&useUnicode=true&characterEncoding=utf8&allowPublicKeyRetrieval=true
+      DB_USER: ${MYSQL_USER:-antigaspi}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?APP_JWT_SECRET manquant (voir .env.example)}
+      APP_CORS_ORIGINS: http://localhost:${APP_PORT:-8080}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+    volumes:
+      - uploads:/app/uploads            # photos des offres
+    depends_on:
+      db:
+        condition: service_healthy      # démarre seulement quand MySQL est prêt
+    # Le HEALTHCHECK est défini dans le Dockerfile (curl /health)
+
+  # ---------- Interface React servie par nginx ----------
+  frontend:
+    image: ${REGISTRY_IMAGE:-antigaspi}/frontend:${VERSION:-local}
+    build: ./antigaspi-client
+    restart: unless-stopped
+    ports:
+      - "${APP_PORT:-8080}:8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+volumes:
+  db_data:
+  uploads:
