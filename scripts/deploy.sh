@@ -6,7 +6,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-VERSION="${1:-}"
+VERSION="${1:-}"; REQUESTED_VERSION="$VERSION"
 if [[ ! "$VERSION" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
   echo "Usage : $0 vX.Y.Z   (ex. v1.0.0)" >&2
   exit 2
@@ -16,7 +16,7 @@ fi
 if [ -f .env ]; then
   set -a; . ./.env; set +a
 fi
-export VERSION
+VERSION="$REQUESTED_VERSION"; export VERSION
 APP_PORT="${APP_PORT:-8080}"
 STATE_FILE=".deployed_versions"
 
