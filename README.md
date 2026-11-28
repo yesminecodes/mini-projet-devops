@@ -45,3 +45,4 @@ git tag v1.0.0 && git push origin v1.0.0     # le workflow Release publie l imag
 ```
 
 Toutes les commandes détaillées : [docs/COMMANDES.md](docs/COMMANDES.md).
+
