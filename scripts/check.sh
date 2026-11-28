@@ -25,7 +25,7 @@ done
 
 echo "== 1. Fichiers obligatoires =="
 for f in \
-  docker-compose.yml .env.example .gitignore README.md .gitlab-ci.yml \
+  docker-compose.yml .env.example .gitignore README.md .github/workflows/ci.yml .github/workflows/release.yml \
   antigaspi-backend/Dockerfile antigaspi-backend/.dockerignore \
   antigaspi-client/Dockerfile antigaspi-client/.dockerignore \
   scripts/deploy.sh scripts/rollback.sh; do

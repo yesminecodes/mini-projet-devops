@@ -1,13 +1,13 @@
 # AntiGaspi — chaîne DevOps
 
-Application web anti-gaspillage : **React (Vite)** + **Spring Boot** + **MySQL**, conteneurisée avec Docker, assemblée avec Docker Compose, testée et livrée par GitLab CI.
+Application web anti-gaspillage : **React (Vite)** + **Spring Boot** + **MySQL**, conteneurisée avec Docker, assemblée avec Docker Compose, testée et livrée par GitHub Actions.
 
 ```
 antigaspi/
 ├── antigaspi-backend/     API Spring Boot (port 8081, route /health)
 ├── antigaspi-client/      Interface React servie par nginx (port 8080)
 ├── docker-compose.yml     db + backend + frontend
-├── .gitlab-ci.yml         pipeline : test -> build -> release -> deploy
+├── .github/workflows/     CI (test -> build) et Release (tag -> publication -> déploiement)
 ├── scripts/
 │   ├── check.sh           contrôle (code retour 0 / non nul)
 │   ├── deploy.sh          mise en service d'une version publiée + contrôle de santé
@@ -39,7 +39,7 @@ cd antigaspi-backend && mvn test                    # tests seuls
 ## Livrer et revenir en arrière
 
 ```bash
-git tag v1.0.0 && git push origin v1.0.0     # le pipeline publie l'image v1.0.0
+git tag v1.0.0 && git push origin v1.0.0     # le workflow Release publie l image v1.0.0
 ./scripts/deploy.sh v1.0.0                   # mise en service + contrôle de santé
 ./scripts/rollback.sh                        # retour à la version précédente
 ```

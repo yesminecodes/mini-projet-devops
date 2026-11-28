@@ -1,6 +1,6 @@
 # Fiche — Projet DevOps AntiGaspi
 
-**Étudiant :** _à compléter_  **Dépôt :** _lien GitLab_
+**Étudiant :** _à compléter_  **Dépôt :** _lien GitHub_
 
 ## 1. Architecture
 
@@ -13,12 +13,12 @@ Navigateur ──► frontend (nginx, :8080) ──/api──► backend (Spring
 - **frontend** : build React (Vite) servi par `nginx-unprivileged`, qui relaie `/api` et `/health` vers le backend par son nom de service.
 - **backend** : Spring Boot 3.3 / Java 17, image multi-étapes, utilisateur non root, `HEALTHCHECK` sur `/health`.
 - **db** : MySQL 8.4, port **non publié**, volume `db_data`, démarrage du backend conditionné à la santé de la base.
-- **Pipeline GitLab CI** : `test` (Java 17 et 21, build React, `check.sh`) → `build` (`needs`, images taguées par SHA) → `release` (tag `vX.Y.Z` : image re-étiquetée, jamais reconstruite) → `deploy` (SSH + `deploy.sh`).
+- **Pipeline GitHub Actions** : `test` (Java 17 et 21, build React, `check.sh`) → `build` (`needs`, images taguées par SHA) → `release` (tag `vX.Y.Z` : image re-étiquetée, jamais reconstruite) → `deploy` (SSH + `deploy.sh`).
 
 ## 2. Version mise en service
 
 - Version : **v_._._** (_à compléter_)
-- Image : `registry.gitlab.com/<utilisateur>/<projet>/backend:v_._._` et `/frontend:v_._._`
+- Image : `ghcr.io/<utilisateur>/<depot>/backend:v_._._` et `/frontend:v_._._`
 - Environnement de test : _machine / adresse_
 - Contrôle de santé : `curl http://<hôte>:8080/health` → `{"status":"UP"}`
 

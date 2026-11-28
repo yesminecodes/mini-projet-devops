@@ -1,0 +1,54 @@
+# Livraison : déclenchée par un tag vX.Y.Z.
+# L'image déjà construite sur main est re-étiquetée (jamais reconstruite),
+# puis mise en service automatiquement en environnement de test.
+name: Release
+
+on:
+  push:
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+
+permissions:
+  contents: read
+
+jobs:
+  release-images:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Nom d'image en minuscules
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Re-étiqueter l'image du commit (sans reconstruire)
+        run: |
+          for app in backend frontend; do
+            # Échoue clairement si ce commit n'a jamais été construit sur main
+            docker pull "$IMAGE/$app:${GITHUB_SHA}"
+            docker tag  "$IMAGE/$app:${GITHUB_SHA}" "$IMAGE/$app:${GITHUB_REF_NAME}"
+            docker push "$IMAGE/$app:${GITHUB_REF_NAME}"
+          done
+
+  # Bonus "déploiement automatique sur tag".
+  # À configurer : Settings > Secrets and variables > Actions
+  #   variables : DEPLOY_HOST, DEPLOY_USER, DEPLOY_PATH   secret : SSH_PRIVATE_KEY
+  # Sans DEPLOY_HOST, ce job est ignoré (mise en service manuelle : ./scripts/deploy.sh vX.Y.Z).
+  deploy-test:
+    needs: release-images
+    if: ${{ vars.DEPLOY_HOST != '' }}
+    runs-on: ubuntu-latest
+    environment: test
+    steps:
+      - name: Clé SSH
+        run: |
+          install -m 600 /dev/null key
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > key
+      - name: Mise en service + contrôle de santé
+        run: |
+          ssh -i key -o StrictHostKeyChecking=accept-new \
+            "${{ vars.DEPLOY_USER }}@${{ vars.DEPLOY_HOST }}" \
+            "cd ${{ vars.DEPLOY_PATH }} && ./scripts/deploy.sh ${GITHUB_REF_NAME}"

@@ -1,0 +1,98 @@
+# Pipeline CI AntiGaspi : déclenché sur pull request et sur la branche principale.
+# Tests (Java 17 et 21, build React, script de contrôle) -> construction des images.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------- TEST
+  test-backend:
+    name: test-backend (Java ${{ matrix.java }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      # Bonus "matrice de versions" : les mêmes tests sur Java 17 et Java 21
+      matrix:
+        java: [17, 21]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+          cache: maven
+      - name: Tests Maven
+        working-directory: antigaspi-backend
+        run: mvn -B test
+      - name: Rapport de tests (artefact)
+        if: always()          # publié même si les tests échouent
+        uses: actions/upload-artifact@v4
+        with:
+          name: rapport-tests-java${{ matrix.java }}
+          path: antigaspi-backend/target/surefire-reports/
+          retention-days: 7
+
+  test-frontend:
+    name: test-frontend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: antigaspi-client/package-lock.json
+      - working-directory: antigaspi-client
+        run: npm ci
+      - working-directory: antigaspi-client
+        run: npm run build
+
+  check-script:
+    name: check-script
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: ./scripts/check.sh
+
+  # ---------------------------------------------------------------- BUILD
+  build-images:
+    name: build-images
+    needs: [test-backend, test-frontend, check-script]   # seulement si les tests passent
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      PUSH: ${{ github.event_name == 'push' }}            # on ne publie que depuis main
+    steps:
+      - uses: actions/checkout@v4
+      - name: Nom d'image en minuscules
+        run: echo "IMAGE=ghcr.io/${GITHUB_REPOSITORY,,}" >> "$GITHUB_ENV"
+      - uses: docker/setup-buildx-action@v3
+      - name: Connexion à ghcr.io
+        if: env.PUSH == 'true'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Image backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./antigaspi-backend
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ env.IMAGE }}/backend:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+      - name: Image frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./antigaspi-client
+          push: ${{ env.PUSH == 'true' }}
+          tags: ${{ env.IMAGE }}/frontend:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
