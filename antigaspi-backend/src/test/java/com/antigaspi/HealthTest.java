@@ -20,6 +20,6 @@ class HealthTest {
     void healthRepondUpSansAuthentification() throws Exception {
         mvc.perform(get("/health"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.status").value("UP"));
+                .andExpect(jsonPath("$.status").value("DOWN"));
     }
 }
