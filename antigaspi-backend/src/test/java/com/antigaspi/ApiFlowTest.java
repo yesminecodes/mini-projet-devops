@@ -6,6 +6,8 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.jayway.jsonpath.JsonPath;
+import jakarta.servlet.http.Cookie;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,9 +29,20 @@ class ApiFlowTest {
 
     // ----- Utilitaires -----
     String call(MockHttpServletRequestBuilder req, String token, Object body, int expected) throws Exception {
-        if (token != null) req.header("Authorization", "Bearer " + token);
+        if (token != null) req.cookie(new Cookie("token", token));
         if (body != null) req.contentType(MediaType.APPLICATION_JSON).content(json.writeValueAsString(body));
-        return mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse().getContentAsString();
+        return mvc.perform(req).andExpect(status().is(expected)).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    String login(String email) throws Exception {
+        var response = mvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(Map.of("email", email, "motDePasse", "Secret123"))))
+                .andExpect(status().isOk())
+                .andReturn()
+                .getResponse();
+        return response.getCookie("token").getValue();
     }
 
     String email(String prefix) {
@@ -41,8 +54,7 @@ class ApiFlowTest {
                 "nom", "Test", "prenom", "Utilisateur", "email", email, "motDePasse", "Secret123", "role", role));
         if (commerce != null) body.put("commerce", commerce);
         call(post("/api/auth/register"), null, body, 201);
-        String res = call(post("/api/auth/login"), null, Map.of("email", email, "motDePasse", "Secret123"), 200);
-        return JsonPath.read(res, "$.token");
+        return login(email);
     }
 
     String client() throws Exception {
@@ -228,7 +240,7 @@ class ApiFlowTest {
         byte[] jpeg = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0, 0, 16, 'J', 'F', 'I', 'F', 0, 1, 1, 0, 0, 1};
         String res = mvc.perform(multipart("/api/commercant/photos")
                         .file(new MockMultipartFile("fichier", "p.jpg", "image/jpeg", jpeg))
-                        .header("Authorization", "Bearer " + shop))
+                        .cookie(new Cookie("token", shop)))
                 .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
         String url = JsonPath.read(res, "$.url");
         assertTrue(url.contains("/api/photos/"));
@@ -238,7 +250,7 @@ class ApiFlowTest {
         // Un fichier qui n'est pas une image est refusé, même avec une extension .jpg
         mvc.perform(multipart("/api/commercant/photos")
                         .file(new MockMultipartFile("fichier", "x.jpg", "image/jpeg", "pas une image".getBytes()))
-                        .header("Authorization", "Bearer " + shop))
+                        .cookie(new Cookie("token", shop)))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/api/photos/..%2Fsecret.jpg")).andExpect(status().is4xxClientError());
     }
